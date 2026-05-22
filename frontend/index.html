@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UnixBench 自动化压测系统</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>UnixBench 自动化压测系统</h1>
+            <nav>
+                <button class="nav-btn active" data-tab="instances">实例管理</button>
+                <button class="nav-btn" data-tab="task-create">任务创建</button>
+                <button class="nav-btn" data-tab="task-list">任务列表</button>
+                <button class="nav-btn" data-tab="results">结果分析</button>
+            </nav>
+        </header>
+
+        <!-- Instances Tab -->
+        <div id="instances-tab" class="tab-content active">
+            <!-- VM Requirements -->
+            <div class="section requirements-section">
+                <div class="section-header">
+                    <h2>虚拟机环境要求</h2>
+                </div>
+                <div class="requirements-grid">
+                    <div class="requirement-card required">
+                        <div class="req-header">
+                            <span class="req-icon">✓</span>
+                            <span class="req-title">Perl 环境</span>
+                            <span class="req-badge required">必需</span>
+                        </div>
+                        <div class="req-content">
+                            <p>系统需安装 Perl 及以下核心模块：</p>
+                            <ul>
+                                <li><code>POSIX</code> - 系统接口</li>
+                                <li><code>Time::HiRes</code> - 高精度计时</li>
+                                <li><code>Exporter</code> - 模块导出</li>
+                                <li><code>Getopt::Std</code> - 命令行参数</li>
+                                <li><code>File::Basename</code> - 文件路径处理</li>
+                            </ul>
+                            <div class="install-cmd">
+                                <strong>安装命令：</strong>
+                                <code>yum install perl-core</code> 或 <code>apt-get install perl</code>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="requirement-card required">
+                        <div class="req-header">
+                            <span class="req-icon">✓</span>
+                            <span class="req-title">编译工具</span>
+                            <span class="req-badge required">必需</span>
+                        </div>
+                        <div class="req-content">
+                            <p>系统需安装编译工具：</p>
+                            <ul>
+                                <li><code>gcc</code> - C 编译器</li>
+                                <li><code>make</code> - 构建工具</li>
+                            </ul>
+                            <div class="install-cmd">
+                                <strong>安装命令：</strong>
+                                <code>yum install gcc make</code> 或 <code>apt-get install gcc make</code>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="requirement-card info">
+                        <div class="req-header">
+                            <span class="req-icon">ℹ</span>
+                            <span class="req-title">系统要求</span>
+                        </div>
+                        <div class="req-content">
+                            <ul>
+                                <li>架构：<strong>x86_64 / arm64</strong></li>
+                                <li>磁盘空间：<strong>≥ 500MB</strong></li>
+                                <li>操作系统：<strong>CentOS/RHEL/Ubuntu/Debian</strong></li>
+                                <li>网络：<strong>SSH 可访问</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <h2>注册新实例</h2>
+                </div>
+                <form id="instance-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="eip">IP地址</label>
+                            <input type="text" id="eip" name="eip" placeholder="192.168.1.100" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="username">用户名</label>
+                            <input type="text" id="username" name="username" value="root" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="port">SSH端口</label>
+                            <input type="number" id="port" name="port" value="22">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="auth_type">认证方式</label>
+                            <select id="auth_type" name="auth_type">
+                                <option value="password">密码</option>
+                                <option value="key">密钥文件</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="password-group">
+                            <label for="password">密码</label>
+                            <div class="password-input-wrapper">
+                                <input type="password" id="password" name="password" class="password-input">
+                                <button type="button" id="toggle-password" class="btn btn-sm btn-toggle-password">👁</button>
+                            </div>
+                        </div>
+                        <div class="form-group hidden" id="keyfile-group">
+                            <label for="key_file">密钥文件路径</label>
+                            <input type="text" id="key_file" name="key_file" placeholder="/path/to/key">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="target_path">目标路径</label>
+                            <input type="text" id="target_path" name="target_path" value="/tmp/unixbench_test">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">注册实例</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <h2>实例列表</h2>
+                    <button class="btn btn-sm btn-primary" id="refresh-instances">刷新</button>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>IP地址</th>
+                                <th>状态</th>
+                                <th>OS类型</th>
+                                <th>版本</th>
+                                <th>最后检查</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="instances-table">
+                            <tr>
+                                <td colspan="6" class="text-center">加载中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Task Create Tab -->
+        <div id="task-create-tab" class="tab-content">
+            <div class="section">
+                <div class="section-header">
+                    <h2>创建测试任务</h2>
+                </div>
+                <form id="task-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="task_instance">目标实例</label>
+                            <select id="task_instance" name="instance_eip" required>
+                                <option value="">选择实例...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="concurrency">并发级别</label>
+                            <input type="text" id="concurrency" name="concurrency" value="1, 2" placeholder="1, 2, 4, 8 (逗号分隔)">
+                        </div>
+                        <div class="form-group">
+                            <label for="iterations">迭代次数</label>
+                            <input type="number" id="iterations" name="iterations" value="3" min="1" max="30">
+                        </div>
+                    </div>
+                    <!-- Instance Hardware Info -->
+                    <div id="instance-hardware-info" class="hardware-info" style="display: none;">
+                        <div class="hardware-info-title">实例硬件信息</div>
+                        <div class="hardware-info-grid">
+                            <div class="hardware-item">
+                                <span class="hardware-label">CPU核心数</span>
+                                <span class="hardware-value" id="hw-cpu-cores">-</span>
+                            </div>
+                            <div class="hardware-item">
+                                <span class="hardware-label">CPU型号</span>
+                                <span class="hardware-value" id="hw-cpu-model">-</span>
+                            </div>
+                            <div class="hardware-item">
+                                <span class="hardware-label">内存</span>
+                                <span class="hardware-value" id="hw-memory">-</span>
+                            </div>
+                            <div class="hardware-item">
+                                <span class="hardware-label">操作系统</span>
+                                <span class="hardware-value" id="hw-os">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">开始测试</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Task List Tab -->
+        <div id="task-list-tab" class="tab-content">
+            <!-- Filters -->
+            <div class="section filter-section">
+                <div class="section-header">
+                    <h2>筛选条件</h2>
+                    <button class="btn btn-sm" id="reset-filters">重置</button>
+                </div>
+                <div class="filter-grid">
+                    <div class="form-group">
+                        <label for="filter-status">状态</label>
+                        <select id="filter-status">
+                            <option value="">全部</option>
+                            <option value="pending">等待中</option>
+                            <option value="running">运行中</option>
+                            <option value="completed">已完成</option>
+                            <option value="failed">失败</option>
+                            <option value="cancelled">已取消</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="filter-instance">实例</label>
+                        <select id="filter-instance">
+                            <option value="">全部实例</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="filter-time-start">开始时间</label>
+                        <input type="datetime-local" id="filter-time-start">
+                    </div>
+                    <div class="form-group">
+                        <label for="filter-time-end">结束时间</label>
+                        <input type="datetime-local" id="filter-time-end">
+                    </div>
+                    <div class="form-group" style="align-self: flex-end;">
+                        <button class="btn btn-primary" id="apply-filters">应用筛选</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Task List -->
+            <div class="section">
+                <div class="section-header">
+                    <h2>任务列表 <span id="task-count-badge" class="count-badge"></span></h2>
+                    <button class="btn btn-sm btn-primary" id="refresh-tasks">刷新</button>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>任务ID</th>
+                                <th>实例</th>
+                                <th>状态</th>
+                                <th>耗时</th>
+                                <th>得分</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tasks-table">
+                            <tr>
+                                <td colspan="7" class="text-center">加载中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination-container">
+                    <div class="pagination-info">
+                        共 <span id="total-count">0</span> 条记录，
+                        第 <span id="current-page">1</span> / <span id="total-pages">1</span> 页
+                    </div>
+                    <div class="pagination-controls">
+                        <button class="btn btn-sm" id="page-first" disabled>首页</button>
+                        <button class="btn btn-sm" id="page-prev" disabled>上一页</button>
+                        <span class="page-input-wrapper">
+                            跳转 <input type="number" id="page-input" min="1" value="1"> 页
+                        </span>
+                        <button class="btn btn-sm" id="page-next">下一页</button>
+                        <button class="btn btn-sm" id="page-last">末页</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Tab -->
+        <div id="results-tab" class="tab-content">
+            <!-- Step 1: Select Instance -->
+            <div class="section">
+                <div class="section-header">
+                    <h2>选择实例</h2>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="result-instance">目标实例</label>
+                        <select id="result-instance">
+                            <option value="">选择实例...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex: 0 0 auto; align-self: flex-end;">
+                        <button class="btn btn-primary" id="load-tasks">加载任务列表</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Select Task -->
+            <div class="section" id="task-list-section" style="display: none;">
+                <div class="section-header">
+                    <h2>选择测试任务</h2>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>任务ID</th>
+                                <th>完成时间</th>
+                                <th>耗时</th>
+                                <th>并发级别</th>
+                                <th>综合得分</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="completed-tasks-table">
+                            <tr>
+                                <td colspan="6" class="text-center">加载中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Step 3: View Result -->
+            <div class="section" id="result-section" style="display: none;">
+                <div class="section-header">
+                    <h2>测试结果</h2>
+                    <div>
+                        <button class="btn btn-sm" id="export-report">导出报告</button>
+                        <button class="btn btn-sm" id="back-to-tasks">返回任务列表</button>
+                    </div>
+                </div>
+
+                <!-- 系统信息 -->
+                <div class="result-card" id="system-info-card">
+                    <h3>系统信息</h3>
+                    <div class="system-info-grid" id="system-info">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+
+                <!-- 得分概览 -->
+                <div class="result-card">
+                    <h3>性能得分</h3>
+                    <div class="score-grid" id="score-overview">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+
+                <!-- 详细测试结果 -->
+                <div class="result-card">
+                    <h3>测试详情</h3>
+                    <div id="test-details">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Drawer -->
+        <div id="log-drawer" class="drawer hidden">
+            <div class="drawer-overlay" onclick="closeLogDrawer()"></div>
+            <div class="drawer-content">
+                <div class="drawer-header">
+                    <h3>任务日志 <span id="drawer-task-id" class="log-id-badge"></span></h3>
+                    <button class="btn btn-sm" id="download-log-btn" onclick="downloadLog()">下载日志</button>
+                    <button class="btn btn-sm btn-danger" onclick="closeLogDrawer()">关闭</button>
+                </div>
+                <div class="drawer-body">
+                    <div id="drawer-log-output" class="log-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="notification hidden"></div>
+
+    <!-- Task Created Modal -->
+    <div id="task-created-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeTaskCreatedModal()"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>任务创建成功</h3>
+            </div>
+            <div class="modal-body">
+                <p>任务已成功创建！</p>
+                <div class="task-id-display">
+                    <span class="label">任务ID：</span>
+                    <code id="modal-task-id"></code>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeTaskCreatedModal()">留在当前页面</button>
+                <button class="btn btn-primary" onclick="confirmJumpToTaskList()">跳转到任务列表</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
